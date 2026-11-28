@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor schede di pregrafismo</title>
+<style>
+:root{--bg:#e9e6e0;--panel:#fbfaf8;--ink:#23201c;--mute:#6f6a62;--line:#d9d5ce;--acc:#e8700a;--acc-d:#b85600;--dark:#2a2622}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit}
+
+/* barra superiore */
+.bar{display:flex;align-items:center;gap:8px;padding:9px 16px;background:var(--dark);color:#fff;flex-wrap:wrap}
+.bar h1{font-size:15px;margin:0 auto 0 0;font-weight:600;letter-spacing:.2px}
+.btn{border:1px solid #5a544c;background:transparent;color:#fff;padding:6px 12px;border-radius:6px}
+.btn:hover{background:#3c3731}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.pri:hover{background:var(--acc-d)}
+
+.main{flex:1;display:grid;grid-template-columns:430px 1fr;min-height:0}
+.side{overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px 16px 40px}
+.preview{overflow:auto;padding:18px 12px 40px;position:relative}
+
+/* pannello */
+.side h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);margin:18px 0 8px;font-weight:600}
+.side h2:first-child{margin-top:2px}
+.field{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
+.field>label,.lab{font-size:12.5px;color:var(--mute)}
+.field input[type=text]{border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:#fff;width:100%}
+.row2{display:flex;gap:8px;align-items:flex-end}
+.row2 .grow{flex:1}
+input[type=color]{width:42px;height:34px;border:1px solid var(--line);border-radius:6px;padding:2px;background:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff}
+.seg button{border:0;background:transparent;padding:6px 12px;border-right:1px solid var(--line);color:var(--ink)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--dark);color:#fff}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.rl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute)}
+.rl b{color:var(--ink);font-weight:600}
+
+/* righe */
+.item{background:#fff;border:1px solid var(--line);border-radius:9px;margin-bottom:10px;padding:10px}
+.item.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(232,112,10,.18)}
+.ihead{display:flex;gap:6px;align-items:center}
+.num{flex:none;width:24px;height:24px;border-radius:50%;background:var(--dark);color:#fff;font-size:12px;display:grid;place-items:center}
+.word{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:7px 9px;text-transform:uppercase;letter-spacing:1px;font-weight:600}
+.ib{border:1px solid var(--line);background:#fff;border-radius:6px;width:30px;height:30px;color:var(--mute);line-height:1}
+.ib:hover{background:#f1eee9;color:var(--ink)}
+.ibody{display:flex;gap:10px;margin-top:9px}
+.thumb{flex:none;width:104px;height:104px;border:1.5px dashed #b7b1a7;border-radius:8px;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:12px;cursor:pointer;background:#faf9f7;overflow:hidden;padding:3px}
+.thumb:hover,.thumb.drag{border-color:var(--acc);color:var(--acc-d);background:#fff6ee}
+.thumb img{max-width:100%;max-height:100%;display:block}
+.ictl{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;justify-content:center}
+.ictl .seg button{padding:4px 9px;font-size:12.5px}
+.ictl label{font-size:12px;color:var(--mute);display:block}
+.ictl .rm{border:0;background:none;color:#a33;font-size:12px;text-align:left;padding:0;text-decoration:underline}
+.ctl-off{display:none}
+.add{width:100%;border:1.5px dashed #b7b1a7;background:transparent;border-radius:9px;padding:10px;color:var(--ink);font-weight:600}
+.add:hover{border-color:var(--acc);color:var(--acc-d)}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+
+/* anteprima */
+.zoombar{position:sticky;top:-18px;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;margin:-18px -12px 12px;padding:8px;background:rgba(233,230,224,.92);backdrop-filter:blur(3px);font-size:12.5px;color:var(--mute)}
+.zoombar input{width:160px}
+.zoombar button{border:1px solid #c9c4ba;background:#fff;border-radius:6px;padding:3px 9px}
+.pwrap{margin:0 auto 22px;position:relative}
+.page{position:absolute;left:0;top:0;width:210mm;height:297mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.28);transform-origin:0 0;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+.ptitle{position:absolute;text-align:center;font-weight:700;white-space:nowrap;overflow:hidden}
+.pfoot{position:absolute;left:0;right:0;text-align:center;color:#666;font-size:10pt;white-space:nowrap}
+.prow{position:absolute;display:flex;border:1.5pt solid #8c8c8c;background:#fff;cursor:pointer}
+.prow.sel{outline:2px solid var(--acc);outline-offset:2px}
+.pimg{flex:none;display:flex;align-items:center;justify-content:center}
+.pimg img{display:block}
+.pword{flex:1;display:flex;align-items:center;justify-content:center}
+.wg{display:flex;flex-direction:column}
+.wr{display:flex}
+.c{box-sizing:border-box;border:.75pt solid #808080;display:flex;align-items:center;justify-content:center;flex:none}
+.c+.c{margin-left:-.75pt}
+.c.sp{border:0;margin-left:0}
+.wr.top .c:not(.sp){border-bottom:1.5pt solid #606060}
+.wr.bot{margin-top:-.75pt}
+.c img{display:block}
+.hint{color:#c2bdb4;font-size:11pt;font-style:italic}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:9px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:90vw}
+.toast.show{opacity:1}
+
+@media (max-width:900px){.main{grid-template-columns:1fr;grid-template-rows:auto 1fr}.side{border-right:0;border-bottom:1px solid var(--line);max-height:55vh}}
+@media print{.bar,.side,.zoombar{display:none}.main{display:block}.preview{overflow:visible;padding:0}.pwrap{margin:0!important;width:210mm!important;height:297mm!important;page-break-after:always}.page{transform:none!important;box-shadow:none}.prow.sel{outline:0}.hint{display:none}@page{size:A4;margin:0}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <h1>Schede di pregrafismo</h1>
+  <button class="btn" id="bNew">Nuovo</button>
+  <button class="btn" id="bOpen">Apri progetto…</button>
+  <button class="btn" id="bSave">Salva progetto</button>
+  <button class="btn pri" id="bWord">Esporta Word (.docx)</button>
+</div>
+
+<div class="main">
+  <aside class="side">
+    <h2>Pagina</h2>
+    <div class="field"><label for="fTitle">Titolo (lascia vuoto per nessun titolo)</label>
+      <div class="row2"><input type="text" id="fTitle" class="grow" maxlength="60"><input type="color" id="fColor" title="Colore del titolo"></div></div>
+    <div class="field"><label for="fFoot">Piè di pagina (facoltativo)</label><input type="text" id="fFoot" maxlength="80"></div>
+    <div class="field"><span class="lab">Righe per pagina</span>
+      <div class="seg" id="segRows"><button data-r="2">2</button><button data-r="3">3</button><button data-r="4">4</button><button data-r="5">5</button><button data-r="6">6</button></div></div>
+    <div class="field"><div class="rl"><span>Altezza delle caselle</span><b id="vCell"></b></div><input type="range" id="fCell" min="10" max="24" step="1"></div>
+
+    <h2>Righe della scheda</h2>
+    <div id="list"></div>
+    <button class="add" id="bAdd">+ Aggiungi riga</button>
+    <p class="note">Le lettere sono sempre in maiuscolo. Le caselle si adattano alla lunghezza della parola. Con un’immagine caricata, «Contorni» la trasforma in disegno da colorare. Puoi anche trascinare un’immagine sul riquadro o incollarla (Ctrl+V) sulla riga selezionata.</p>
+  </aside>
+
+  <section class="preview" id="preview">
+    <div class="zoombar"><button id="zFit">Adatta</button><span>Zoom</span><input type="range" id="zRange" min="30" max="130" step="5"><b id="zVal"></b></div>
+    <div id="pages"></div>
+  </section>
+</div>
+
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileProj" accept=".json,application/json" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- costanti di impaginazione (mm / twip) ---------- */
+const TW = 56.6929, EMU = 36000, PX = 96 / 25.4;
+const PAGE = { w: 210, h: 297, ml: 12, mt: 10, mb: 15, foot: 5 };
+const BOX_W = 186, IMG_W = 64, WORD_W = BOX_W - IMG_W;
+const WPAD = 6, GAP = 3, SAFE = 5, TITLE_H = 16, NOTITLE_H = 3, MAX_ROW = 85, ASPECT = 0.70, VPAD = 4;
+const KEY = 'pregrafismo_autosave_v1';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tw = mm => Math.round(mm * TW);
+
+/* ---------- stato ---------- */
+let uid = 1;
+const newItem = (o = {}) => ({ id: uid++, word: '', src: null, mode: 'original', sens: 55, blur: 2, thick: 1, ...o });
+const state = { title: 'PAROLE DA RICALCARE', titleColor: '#E8700A', footer: '', rows: 3, cellH: 16, items: [newItem(), newItem(), newItem()] };
+let selId = null, pendingImgFor = null, zoom = 0 /* 0 = adatta */, dirty = false, lastHandle = null;
+
+const normWord = w => String(w || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('it-IT');
+
+/* ---------- layout ---------- */
+function layout() {
+  const n = state.rows, titleH = state.title.trim() ? TITLE_H : NOTITLE_H;
+  const avail = PAGE.h - PAGE.mt - PAGE.mb - SAFE - titleH - (n - 1) * GAP;
+  return { n, titleH, rowH: Math.min(MAX_ROW, Math.floor(avail / n * 10) / 10) };
+}
+function geom(word, rowH) {
+  const chars = Array.from(normWord(word));
+  if (!chars.length) return null;
+  const units = chars.reduce((a, c) => a + (c === ' ' ? 0.5 : 1), 0);
+  let ch = Math.min(state.cellH, (rowH - 2 * VPAD) / 2), cw = ch * ASPECT;
+  const maxW = WORD_W - 2 * WPAD;
+  if (units * cw > maxW) { cw = maxW / units; ch = cw / ASPECT; }
+  return { chars, cw: Math.floor(cw * TW), ch: Math.floor(ch * TW) };
+}
+const fit = (w, h, mw, mh) => { const s = Math.min(mw / w, mh / h); return { w: w * s, h: h * s }; };
+const paginate = () => { const p = []; for (let i = 0; i < state.items.length; i += state.rows) p.push(state.items.slice(i, i + state.rows)); return p.length ? p : [[]]; };
+
+/* ---------- lettere tratteggiate (stesso PNG per anteprima e Word) ---------- */
+const letterCache = new Map();
+
+/* Ogni lettera è uno "scheletro" a linea singola: [larghezza, tratti SVG]. Altezza delle maiuscole = 100 (y=0 in alto, y=100 sulla riga).
+   Gli spigoli sono tratti separati, così ogni tratto parte e finisce con un trattino pieno (come nei modelli stampati). */
+const GLYPHS = {
+  A: [54, 'M3,100 L27,0 M27,0 L51,100 M13,66 L41,66'],
+  B: [46, 'M8,0 L8,100 M8,0 L26,0 C46,0 46,48 26,48 L8,48 M26,48 C50,48 50,100 26,100 L8,100'],
+  C: [46, 'M44,18 C38,6 30,0 24,0 C8,0 2,26 2,50 C2,74 8,100 24,100 C30,100 38,94 44,82'],
+  D: [48, 'M8,0 L8,100 M8,0 L20,0 C52,0 52,100 20,100 L8,100'],
+  E: [42, 'M42,0 L8,0 M8,0 L8,100 M8,100 L42,100 M8,50 L34,50'],
+  F: [42, 'M42,0 L8,0 M8,0 L8,100 M8,48 L34,48'],
+  G: [48, 'M46,18 C40,6 32,0 25,0 C9,0 3,26 3,50 C3,74 9,100 25,100 C42,100 46,86 46,58 M46,58 L28,58'],
+  H: [44, 'M7,0 L7,100 M37,0 L37,100 M7,50 L37,50'],
+  I: [22, 'M11,0 L11,100 M3,0 L19,0 M3,100 L19,100'],
+  J: [40, 'M30,0 L30,72 C30,92 24,100 16,100 C8,100 4,94 3,82'],
+  K: [46, 'M8,0 L8,100 M42,0 L8,56 M23,31 L44,100'],
+  L: [40, 'M8,0 L8,100 M8,100 L38,100'],
+  M: [56, 'M6,100 L6,0 M6,0 L28,70 M28,70 L50,0 M50,0 L50,100'],
+  N: [48, 'M7,100 L7,0 M7,0 L41,100 M41,100 L41,0'],
+  O: [48, 'M24,0 C8,0 3,26 3,50 C3,74 8,100 24,100 C40,100 45,74 45,50 C45,26 40,0 24,0 Z'],
+  P: [44, 'M8,0 L8,100 M8,0 L24,0 C46,0 46,52 24,52 L8,52'],
+  Q: [48, 'M24,0 C8,0 3,26 3,50 C3,74 8,100 24,100 C40,100 45,74 45,50 C45,26 40,0 24,0 Z M28,76 L46,102'],
+  R: [44, 'M8,0 L8,100 M8,0 L24,0 C46,0 46,52 24,52 L8,52 M24,52 L42,100'],
+  S: [44, 'M40,16 C35,5 29,0 22,0 C9,0 5,11 5,22 C5,36 15,42 22,48 C33,54 41,60 41,76 C41,90 34,100 22,100 C13,100 6,95 3,84'],
+  T: [52, 'M2,0 L50,0 M26,0 L26,100'],
+  U: [44, 'M7,0 L7,70 C7,92 14,100 22,100 C30,100 37,92 37,70 L37,0'],
+  V: [52, 'M3,0 L26,100 M26,100 L49,0'],
+  W: [64, 'M3,0 L17,100 M17,100 L32,25 M32,25 L47,100 M47,100 L61,0'],
+  X: [48, 'M5,0 L43,100 M43,0 L5,100'],
+  Y: [50, 'M4,0 L25,50 M46,0 L25,50 M25,50 L25,100'],
+  Z: [44, 'M5,0 L39,0 M39,0 L5,100 M5,100 L39,100'],
+  '0': [44, 'M22,0 C8,0 3,26 3,50 C3,74 8,100 22,100 C36,100 41,74 41,50 C41,26 36,0 22,0 Z'],
+  '1': [30, 'M4,24 L20,0 M20,0 L20,100'],
+  '2': [44, 'M5,22 C7,8 14,0 22,0 C34,0 40,10 40,24 C40,42 26,60 5,100 M5,100 L41,100'],
+  '3': [44, 'M5,10 C10,3 16,0 22,0 C34,0 40,10 40,24 C40,38 32,48 20,48 M20,48 C34,48 41,58 41,74 C41,90 34,100 22,100 C14,100 8,97 4,88'],
+  '4': [46, 'M34,100 L34,0 M34,0 L3,68 M3,68 L43,68'],
+  '5': [44, 'M38,0 L10,0 M10,0 L7,46 M7,46 C12,40 18,38 24,38 C36,38 41,50 41,68 C41,88 34,100 22,100 C14,100 7,96 4,86'],
+  '6': [44, 'M37,8 C32,2 27,0 22,0 C10,0 4,26 4,64 C4,88 10,100 22,100 C34,100 41,88 41,70 C41,54 34,42 22,42 C13,42 6,50 4,62'],
+  '7': [44, 'M4,0 L40,0 M40,0 L16,100'],
+  '8': [44, 'M22,0 C11,0 7,10 7,22 C7,36 14,44 22,48 C34,52 41,60 41,74 C41,90 34,100 22,100 C10,100 3,90 3,74 C3,60 10,52 22,48 C32,44 37,36 37,22 C37,10 33,0 22,0 Z'],
+  '9': [44, 'M22,0 C10,0 4,10 4,28 C4,44 11,56 22,56 C34,56 41,44 41,28 C41,10 34,0 22,0 Z M41,28 C41,60 34,100 22,100 C16,100 10,97 5,90'],
+  "'": [14, 'M8,0 L5,20'],
+  '’': [14, 'M8,0 L5,20'],
+  '-': [34, 'M3,50 L31,50']
+};
+function glyphFor(ch) {
+  const d = ch.normalize('NFD'), g = GLYPHS[d[0]];
+  if (!g) return null;
+  const F = 1.25, w = g[0] * F, cx = w / 2, m = d.slice(1); // F = allargamento orizzontale (proporzioni dei modelli stampati)
+  const wide = p => p.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, a, b) => `${+(a * F).toFixed(2)},${b}`);
+  const subs = wide(g[1]).split(/(?=M)/).map(s => s.trim()).filter(Boolean);
+  if (m.includes('̀')) subs.push(`M${cx - 6},-17 L${cx + 5},-6`);                                   // accento grave
+  else if (m.includes('́')) subs.push(`M${cx + 6},-17 L${cx - 5},-6`);                              // accento acuto
+  else if (m.includes('̂')) subs.push(`M${cx - 9},-7 L${cx},-17`, `M${cx},-17 L${cx + 9},-7`);       // circonflesso
+  else if (m.includes('̈')) subs.push(`M${cx - 8},-15 L${cx - 8},-10`, `M${cx + 8},-15 L${cx + 8},-10`); // dieresi
+  return { w, subs };
+}
+let measurePath = null;
+function pathLen(d) {
+  if (!measurePath) {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden';
+    measurePath = document.createElementNS(NS, 'path'); s.appendChild(measurePath); document.body.appendChild(s);
+  }
+  measurePath.setAttribute('d', d); return measurePath.getTotalLength();
+}
+function letterURL(ch) {
+  if (letterCache.has(ch)) return letterCache.get(ch);
+  const W = 420, H = 600, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), g = glyphFor(ch);
+  if (g) {
+    const S = 4.6, DASH = 8, GAP = 7;
+    x.setTransform(S, 0, 0, S, (W - g.w * S) / 2, 108);
+    x.strokeStyle = '#1d1d1d'; x.lineWidth = 3.4; x.lineCap = 'butt'; x.lineJoin = 'miter';
+    for (const sub of g.subs) {
+      const closed = /Z\s*$/i.test(sub), len = pathLen(sub);
+      const n = Math.max(1, Math.round((len + (closed ? 0 : GAP)) / (DASH + GAP)));
+      const k = closed ? len / (n * (DASH + GAP)) : len / (n * DASH + (n - 1) * GAP); // trattini e spazi ridistribuiti: il tratto inizia e finisce con un trattino
+      x.setLineDash(n === 1 && !closed ? [len + 1, len + 1] : [DASH * k, GAP * k]);
+      x.stroke(new Path2D(sub));
+    }
+  } else { // carattere senza scheletro: contorno tratteggiato (ripiego)
+    x.font = Math.round(H * 0.90) + 'px Arial, "Liberation Sans", Helvetica, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const sx = Math.min(1, W * 0.88 / x.measureText(ch).width);
+    x.translate(W / 2, H * 0.825); x.scale(sx, 1);
+    x.lineWidth = 8; x.lineJoin = 'round'; x.setLineDash([26, 20]); x.strokeStyle = '#2b2b2b';
+    x.strokeText(ch, 0, 0);
+  }
+  const u = c.toDataURL('image/png'); letterCache.set(ch, u); return u;
+}
+
+/* ---------- rilevatore di contorni ---------- */
+function blur3(g, w, h) {
+  const t = new Float32Array(w * h), o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) t[r + x] = (g[r + Math.max(0, x - 1)] + g[r + x] + g[r + Math.min(w - 1, x + 1)]) / 3; }
+  for (let y = 0; y < h; y++) { const a = Math.max(0, y - 1) * w, b = y * w, c = Math.min(h - 1, y + 1) * w; for (let x = 0; x < w; x++) o[b + x] = (t[a + x] + t[b + x] + t[c + x]) / 3; }
+  return o;
+}
+function dilate(m, w, h, r) {
+  if (r <= 0) return m;
+  const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let k = -r; k <= r && !v; k++) { const xx = x + k; if (xx >= 0 && xx < w && m[y * w + xx]) v = 1; } t[y * w + x] = v; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let k = -r; k <= r && !v; k++) { const yy = y + k; if (yy >= 0 && yy < h && t[yy * w + x]) v = 1; } o[y * w + x] = v; }
+  return o;
+}
+function contours(img, sens, blurN, thick) {
+  const MAXS = 700, s = Math.min(1, MAXS / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(3, Math.round(img.naturalWidth * s)), h = Math.max(3, Math.round(img.naturalHeight * s));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  // Sobel su ciascun canale colore (R, G, B), si tiene il gradiente più forte:
+  // così si vedono anche i bordi tra colori diversi ma di luminosità simile.
+  const chans = [0, 1, 2].map(ch => {
+    let g = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) g[i] = d[i * 4 + ch];
+    for (let k = 0; k < blurN; k++) g = blur3(g, w, h);
+    return g;
+  });
+  const t = 140 - sens * 1.3; // sensibilità 0..100 -> soglia 140..10
+  let m = new Uint8Array(w * h);
+  for (const g of chans) {
+    for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) {
+      const i = y * w + xx;
+      if (m[i]) continue;
+      const a = g[i - w - 1], b = g[i - w], cc = g[i - w + 1], dd = g[i - 1], ee = g[i + 1], f = g[i + w - 1], gg = g[i + w], hh = g[i + w + 1];
+      const gx = (cc + 2 * ee + hh) - (a + 2 * dd + f), gy = (f + 2 * gg + hh) - (a + 2 * b + cc);
+      if (Math.sqrt(gx * gx + gy * gy) / 4 > t) m[i] = 1;
+    }
+  }
+  m = dilate(m, w, h, thick);
+  const out = x.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) { const v = m[i] ? 0 : 255; out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = v; out.data[i * 4 + 3] = 255; }
+  x.putImageData(out, 0, 0);
+  return { url: c.toDataURL('image/png'), w, h };
+}
+
+/* ---------- immagini ---------- */
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+async function ensureImg(it) { if (it.src && !it._img) { try { it._img = await loadImg(it.src); } catch (e) { it.src = null; } } }
+function getImage(it) {
+  if (!it.src || !it._img) return null;
+  const nw = it._img.naturalWidth, nh = it._img.naturalHeight;
+  if (it.mode === 'original') return { url: it.src, w: nw, h: nh, ext: it.src.startsWith('data:image/png') ? 'png' : 'jpeg', key: 'o' + it.id };
+  const k = it.sens + '|' + it.blur + '|' + it.thick;
+  if (!it._c || it._c.k !== k) { const r = contours(it._img, it.sens, it.blur, it.thick); it._c = { k, ...r }; }
+  return { url: it._c.url, w: it._c.w, h: it._c.h, ext: 'png', key: 'c' + it.id + '|' + k };
+}
+async function setImageFromBlob(it, blob) {
+  const u = URL.createObjectURL(blob);
+  try {
+    const im = await loadImg(u), M = 1200, s = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    it.src = c.toDataURL('image/jpeg', 0.9); it._img = null; it._c = null; it.mode = 'original';
+    await ensureImg(it);
+  } catch (e) { toast('Impossibile leggere questa immagine.'); }
+  URL.revokeObjectURL(u);
+  renderList(); renderPreview(); touch();
+}
+
+/* ---------- anteprima ---------- */
+let rafP = 0;
+const schedulePreview = () => { if (!rafP) rafP = requestAnimationFrame(() => { rafP = 0; renderPreview(); }); };
+function titlePt(t) { return t.length <= 22 ? 30 : Math.max(16, Math.floor(30 * 22 / t.length)); }
+
+function rowHTML(it, y, L) {
+  const im = getImage(it);
+  let img = '';
+  if (im) { const f = fit(im.w, im.h, IMG_W - 6, L.rowH - 6); img = `<img src="${im.url}" style="width:${f.w.toFixed(2)}mm;height:${f.h.toFixed(2)}mm">`; }
+  else img = '<span class="hint">immagine</span>';
+  const g = geom(it.word, L.rowH);
+  let grid = '<span class="hint">scrivi la parola</span>';
+  if (g) {
+    const cell = (c, top) => {
+      if (c === ' ') return `<div class="c sp" style="width:${(g.cw / 2 / TW).toFixed(3)}mm;height:${(g.ch / TW).toFixed(3)}mm"></div>`;
+      const inner = top ? `<img src="${letterURL(c)}" style="width:${(g.cw / TW * 0.94).toFixed(3)}mm;height:${(g.ch / TW * 0.94).toFixed(3)}mm">` : '';
+      return `<div class="c" style="width:${(g.cw / TW).toFixed(3)}mm;height:${(g.ch / TW).toFixed(3)}mm">${inner}</div>`;
+    };
+    grid = `<div class="wg"><div class="wr top">${g.chars.map(c => cell(c, true)).join('')}</div><div class="wr bot">${g.chars.map(c => cell(c, false)).join('')}</div></div>`;
+  }
+  return `<div class="prow${it.id === selId ? ' sel' : ''}" data-id="${it.id}" style="top:${y.toFixed(2)}mm;left:${PAGE.ml}mm;width:${BOX_W}mm;height:${L.rowH}mm"><div class="pimg" style="width:${IMG_W}mm">${img}</div><div class="pword">${grid}</div></div>`;
+}
+
+function renderPreview() {
+  const L = layout(), pages = paginate(), t = state.title.trim();
+  const pv = $('#preview');
+  const fitS = Math.min(1.3, Math.max(0.3, (pv.clientWidth - 40) / (PAGE.w * PX)));
+  const s = zoom ? zoom / 100 : fitS;
+  $('#zRange').value = Math.round(s * 100); $('#zVal').textContent = Math.round(s * 100) + '%';
+  const lineH = (L.titleH * 0.84).toFixed(2);
+  $('#pages').innerHTML = pages.map(rows => {
+    let y = PAGE.mt + L.titleH, h = '';
+    rows.forEach(it => { h += rowHTML(it, y, L); y += L.rowH + GAP; });
+    return `<div class="pwrap" style="width:${(PAGE.w * PX * s).toFixed(1)}px;height:${(PAGE.h * PX * s).toFixed(1)}px"><div class="page" style="transform:scale(${s})">
+      <div class="ptitle" style="top:${PAGE.mt}mm;left:${PAGE.ml}mm;width:${BOX_W}mm;height:${L.titleH}mm;line-height:${lineH}mm;font-size:${titlePt(t)}pt;color:${esc(state.titleColor)}">${esc(t)}</div>
+      ${h}${state.footer.trim() ? `<div class="pfoot" style="bottom:${PAGE.foot + 1}mm">${esc(state.footer)}</div>` : ''}</div></div>`;
+  }).join('');
+}
+
+/* ---------- elenco righe (pannello) ---------- */
+function thumbHTML(it) { const im = getImage(it); return im ? `<img src="${im.url}" alt="">` : '＋ Immagine<br>(clic o trascina)'; }
+function itemHTML(it, i, n) {
+  const has = !!it.src, con = it.mode === 'contour';
+  return `<div class="item${it.id === selId ? ' sel' : ''}" data-id="${it.id}">
+    <div class="ihead"><span class="num">${i + 1}</span>
+      <input class="word" type="text" maxlength="30" placeholder="PAROLA" value="${esc(it.word)}">
+      <button class="ib" data-a="up" title="Sposta su" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button class="ib" data-a="down" title="Sposta giù" ${i === n - 1 ? 'disabled' : ''}>↓</button>
+      <button class="ib" data-a="del" title="Elimina riga">✕</button></div>
+    <div class="ibody">
+      <div class="thumb" data-a="pick" tabindex="0">${thumbHTML(it)}</div>
+      <div class="ictl ${has ? '' : 'ctl-off'}">
+        <div class="seg"><button data-a="mode" data-m="contour" class="${con ? 'on' : ''}">Contorni</button><button data-a="mode" data-m="original" class="${con ? '' : 'on'}">Originale</button></div>
+        <div class="${con ? '' : 'ctl-off'}" data-c="sl">
+          <label>Sensibilità <input type="range" data-p="sens" min="0" max="100" step="1" value="${it.sens}"></label>
+          <label>Pulizia <input type="range" data-p="blur" min="0" max="6" step="1" value="${it.blur}"></label>
+          <label>Spessore linea <input type="range" data-p="thick" min="0" max="5" step="1" value="${it.thick}"></label>
+        </div>
+        <button class="rm" data-a="rmimg">Rimuovi immagine</button>
+      </div></div></div>`;
+}
+function renderList() {
+  const n = state.items.length;
+  $('#list').innerHTML = state.items.map((it, i) => itemHTML(it, i, n)).join('');
+}
+function selectItem(id, scroll) {
+  selId = id;
+  document.querySelectorAll('.item').forEach(e => e.classList.toggle('sel', +e.dataset.id === id));
+  document.querySelectorAll('.prow').forEach(e => e.classList.toggle('sel', +e.dataset.id === id));
+  if (scroll) { const e = $(`.item[data-id="${id}"]`); if (e) { e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const w = $('.word', e); if (w) w.focus(); } }
+}
+const byId = id => state.items.find(i => i.id === +id);
+
+/* eventi: elenco */
+const list = $('#list');
+list.addEventListener('input', e => {
+  const card = e.target.closest('.item'); if (!card) return; const it = byId(card.dataset.id);
+  if (e.target.classList.contains('word')) { it.word = e.target.value; schedulePreview(); touch(); }
+  else if (e.target.dataset.p) {
+    it[e.target.dataset.p] = +e.target.value;
+    const t = $('.thumb', card); t.innerHTML = thumbHTML(it); schedulePreview(); touch();
+  }
+});
+list.addEventListener('focusin', e => { const card = e.target.closest('.item'); if (card && +card.dataset.id !== selId) selectItem(+card.dataset.id, false); });
+list.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.classList.contains('word')) {
+    e.preventDefault();
+    const cards = [...list.querySelectorAll('.item')], i = cards.indexOf(e.target.closest('.item'));
+    if (i === cards.length - 1) addItem(); else $('.word', cards[i + 1]).focus();
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('thumb')) { e.preventDefault(); e.target.click(); }
+});
+list.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const card = b.closest('.item'), it = byId(card.dataset.id), i = state.items.indexOf(it), a = b.dataset.a;
+  selectItem(it.id, false);
+  if (a === 'pick') { pendingImgFor = it.id; $('#fileImg').click(); }
+  else if (a === 'rmimg') { it.src = null; it._img = null; it._c = null; renderList(); renderPreview(); touch(); }
+  else if (a === 'mode') { it.mode = b.dataset.m; renderList(); renderPreview(); touch(); }
+  else if (a === 'up' && i > 0) { [state.items[i - 1], state.items[i]] = [state.items[i], state.items[i - 1]]; renderList(); renderPreview(); touch(); }
+  else if (a === 'down' && i < state.items.length - 1) { [state.items[i + 1], state.items[i]] = [state.items[i], state.items[i + 1]]; renderList(); renderPreview(); touch(); }
+  else if (a === 'del') {
+    if (state.items.length === 1) { state.items[0] = newItem(); } else state.items.splice(i, 1);
+    renderList(); renderPreview(); touch();
+  }
+});
+// trascina immagine sul riquadro / sulla riga
+list.addEventListener('dragover', e => { const t = e.target.closest('.item'); if (t && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); $('.thumb', t).classList.add('drag'); } });
+list.addEventListener('dragleave', e => { document.querySelectorAll('.thumb.drag').forEach(t => t.classList.remove('drag')); });
+list.addEventListener('drop', e => {
+  const t = e.target.closest('.item'); if (!t) return;
+  e.preventDefault(); document.querySelectorAll('.thumb.drag').forEach(x => x.classList.remove('drag'));
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/')); if (f) setImageFromBlob(byId(t.dataset.id), f);
+});
+$('#fileImg').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f && pendingImgFor) { const it = byId(pendingImgFor); if (it) setImageFromBlob(it, f); }
+});
+document.addEventListener('paste', e => {
+  if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) && document.activeElement.type === 'text' && !(e.clipboardData.files || []).length) return;
+  const f = [...(e.clipboardData.files || [])].find(f => f.type.startsWith('image/'));
+  if (!f) return;
+  const it = byId(selId) || state.items.find(i => !i.src) || state.items[0];
+  e.preventDefault(); setImageFromBlob(it, f);
+});
+$('#pages').addEventListener('click', e => { const r = e.target.closest('.prow'); if (r) selectItem(+r.dataset.id, true); });
+
+function addItem() {
+  const it = newItem(); state.items.push(it); renderList(); renderPreview(); touch();
+  selectItem(it.id, true);
+}
+$('#bAdd').onclick = addItem;
+
+/* eventi: impostazioni */
+$('#fTitle').addEventListener('input', e => { state.title = e.target.value; schedulePreview(); touch(); });
+$('#fColor').addEventListener('input', e => { state.titleColor = e.target.value; schedulePreview(); touch(); });
+$('#fFoot').addEventListener('input', e => { state.footer = e.target.value; schedulePreview(); touch(); });
+$('#fCell').addEventListener('input', e => { state.cellH = +e.target.value; $('#vCell').textContent = state.cellH + ' mm'; schedulePreview(); touch(); });
+$('#segRows').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.rows = +b.dataset.r; syncControls(); renderPreview(); touch(); });
+$('#zRange').addEventListener('input', e => { zoom = +e.target.value; renderPreview(); });
+$('#zFit').onclick = () => { zoom = 0; renderPreview(); };
+window.addEventListener('resize', () => { if (!zoom) schedulePreview(); });
+
+function syncControls() {
+  $('#fTitle').value = state.title; $('#fColor').value = state.titleColor; $('#fFoot').value = state.footer;
+  $('#fCell').value = state.cellH; $('#vCell').textContent = state.cellH + ' mm';
+  document.querySelectorAll('#segRows button').forEach(b => b.classList.toggle('on', +b.dataset.r === state.rows));
+}
+
+/* ---------- salvataggio / apertura progetto ---------- */
+function serialize() {
+  return { app: 'pregrafismo', v: 1, title: state.title, titleColor: state.titleColor, footer: state.footer, rows: state.rows, cellH: state.cellH,
+    items: state.items.map(i => ({ word: i.word, src: i.src, mode: i.mode, sens: i.sens, blur: i.blur, thick: i.thick })) };
+}
+async function loadProject(o) {
+  if (!o || o.app !== 'pregrafismo' || !Array.isArray(o.items)) throw new Error('formato');
+  state.title = String(o.title ?? ''); state.titleColor = /^#[0-9a-f]{6}$/i.test(o.titleColor) ? o.titleColor : '#E8700A';
+  state.footer = String(o.footer ?? ''); state.rows = Math.min(6, Math.max(2, +o.rows || 3)); state.cellH = Math.min(24, Math.max(10, +o.cellH || 16));
+  state.items = o.items.map(i => newItem({ word: String(i.word ?? ''), src: typeof i.src === 'string' && i.src.startsWith('data:image/') ? i.src : null, mode: i.mode === 'original' ? 'original' : 'contour',
+    sens: +i.sens || 0, blur: Math.max(0, +i.blur || 0), thick: Math.max(0, +i.thick || 0) }));
+  if (!state.items.length) state.items = [newItem()];
+  await Promise.all(state.items.map(ensureImg));
+  selId = null; syncControls(); renderList(); renderPreview();
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+async function saveBlob(blob, name, desc, accept) {
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: name, startIn: lastHandle || 'documents', types: [{ description: desc, accept }] });
+      const w = await h.createWritable(); await w.write(blob); await w.close(); lastHandle = h; return h.name;
+    } catch (e) { if (e && e.name === 'AbortError') return null; }
+  }
+  download(blob, name); return name;
+}
+const slug = () => (state.title.trim() || 'scheda-pregrafismo').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scheda-pregrafismo';
+
+async function saveProject() {
+  const blob = new Blob([JSON.stringify(serialize())], { type: 'application/json' });
+  const n = await saveBlob(blob, slug() + '.pregrafismo.json', 'Progetto pregrafismo', { 'application/json': ['.json'] });
+  if (n) { dirty = false; toast('Progetto salvato: ' + n); }
+}
+async function openProject() {
+  if (window.showOpenFilePicker) {
+    try {
+      const [h] = await showOpenFilePicker({ startIn: lastHandle || 'documents', types: [{ description: 'Progetto pregrafismo', accept: { 'application/json': ['.json'] } }] });
+      lastHandle = h; await openFile(await h.getFile()); return;
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  $('#fileProj').click();
+}
+async function openFile(f) {
+  try { await loadProject(JSON.parse(await f.text())); dirty = false; toast('Progetto aperto: ' + f.name); }
+  catch (e) { toast('Il file non è un progetto di questa app.'); }
+}
+$('#fileProj').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); });
+$('#bSave').onclick = saveProject;
+$('#bOpen').onclick = openProject;
+$('#bNew').onclick = async () => {
+  if (dirty && !confirm('Ci sono modifiche non salvate. Iniziare un nuovo lavoro?')) return;
+  try { localStorage.removeItem(KEY); } catch (e) { }
+  state.items = [newItem(), newItem(), newItem()]; state.title = 'PAROLE DA RICALCARE'; state.footer = ''; state.rows = 3; state.cellH = 16; state.titleColor = '#E8700A';
+  selId = null; dirty = false; syncControls(); renderList(); renderPreview();
+};
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); } });
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+let autoT = 0;
+function touch() { dirty = true; clearTimeout(autoT); autoT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(serialize())); } catch (e) { } }, 800); }
+
+/* ---------- esportazione Word (.docx scritto a mano, nessuna libreria) ---------- */
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  for (const f of files) {
+    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    cd.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cdSize = cd.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cd, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+const b64bytes = url => { const s = atob(url.split(',')[1]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+const xe = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+async function buildDocx() {
+  await Promise.all(state.items.map(ensureImg));
+  const L = layout(), pages = paginate(), files = [], rels = [], ids = new Map(), exts = new Set(); let rn = 10, dp = 1;
+  const addMedia = (key, ext, get) => {
+    if (ids.has(key)) return ids.get(key);
+    const id = 'rId' + (rn++), name = `media/img${rn}.${ext}`;
+    files.push({ name: 'word/' + name, data: get() }); exts.add(ext);
+    rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${name}"/>`);
+    ids.set(key, id); return id;
+  };
+  const pic = (id, cx, cy, name) => `<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${dp++}" name="${xe(name)}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="${xe(name)}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+  const tiny = `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
+  const picP = drawing => `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr>${drawing}</w:r></w:p>`;
+  const noB = `<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>`;
+  const cellMar0 = `<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>`;
+  const bd = (sz, col) => `<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="808080"/><w:left w:val="single" w:sz="4" w:space="0" w:color="808080"/><w:bottom w:val="single" w:sz="${sz}" w:space="0" w:color="${col}"/><w:right w:val="single" w:sz="4" w:space="0" w:color="808080"/></w:tcBorders>`;
+
+  function wordTbl(g) {
+    const cols = g.chars.map(c => c === ' ' ? Math.floor(g.cw / 2) : g.cw), total = cols.reduce((a, b) => a + b, 0);
+    const row = top => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${g.ch}" w:hRule="exact"/></w:trPr>${g.chars.map((c, i) => {
+      if (c === ' ') return `<w:tc><w:tcPr><w:tcW w:w="${cols[i]}" w:type="dxa"/><w:tcBorders>${noB}</w:tcBorders></w:tcPr>${tiny}</w:tc>`;
+      let inner = tiny;
+      if (top) {
+        const id = addMedia('L' + c, 'png', () => b64bytes(letterURL(c)));
+        inner = picP(pic(id, Math.round(g.cw / TW * 0.94 * EMU), Math.round(g.ch / TW * 0.94 * EMU), 'lettera ' + c));
+      }
+      return `<w:tc><w:tcPr><w:tcW w:w="${cols[i]}" w:type="dxa"/>${top ? bd(12, '606060') : bd(4, '808080')}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+    }).join('')}</w:tr>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${noB}</w:tblBorders><w:tblLayout w:type="fixed"/>${cellMar0}</w:tblPr><w:tblGrid>${cols.map(c => `<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${row(true)}${row(false)}</w:tbl>`;
+  }
+  function rowXml(it) {
+    const imgTw = tw(IMG_W), boxTw = tw(BOX_W), wordTw = boxTw - imgTw, im = getImage(it);
+    let left = tiny;
+    if (im) {
+      const f = fit(im.w, im.h, IMG_W - 6, L.rowH - 6);
+      const id = addMedia(im.key, im.ext, () => b64bytes(im.url));
+      left = picP(pic(id, Math.round(f.w * EMU), Math.round(f.h * EMU), 'immagine ' + (normWord(it.word) || 'riga')));
+    }
+    const g = geom(it.word, L.rowH);
+    const right = g ? wordTbl(g) + tiny : tiny;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${boxTw}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="single" w:sz="12" w:space="0" w:color="8C8C8C"/><w:left w:val="single" w:sz="12" w:space="0" w:color="8C8C8C"/><w:bottom w:val="single" w:sz="12" w:space="0" w:color="8C8C8C"/><w:right w:val="single" w:sz="12" w:space="0" w:color="8C8C8C"/></w:tblBorders><w:tblLayout w:type="fixed"/>${cellMar0}</w:tblPr><w:tblGrid><w:gridCol w:w="${imgTw}"/><w:gridCol w:w="${wordTw}"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${Math.floor(L.rowH * TW)}" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${imgTw}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${left}</w:tc><w:tc><w:tcPr><w:tcW w:w="${wordTw}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${right}</w:tc></w:tr></w:tbl>`;
+  }
+
+  const t = state.title.trim(), titleT = tw(L.titleH), lineT = Math.round(titleT * 0.84), colHex = state.titleColor.replace('#', '').toUpperCase();
+  const gapP = `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(GAP)}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
+  let body = '';
+  pages.forEach((rows, pi) => {
+    body += `<w:p><w:pPr>${pi > 0 ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="${titleT - lineT}" w:line="${lineT}" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr>${t ? `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:b/><w:color w:val="${colHex}"/><w:sz w:val="${titlePt(t) * 2}"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>` : ''}</w:p>`;
+    rows.forEach((it, i) => { body += rowXml(it); if (i < rows.length - 1) body += gapP; });
+  });
+  body += tiny;
+  const foot = state.footer.trim();
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  const sect = `<w:sectPr>${foot ? '<w:footerReference w:type="default" r:id="rId2"/>' : ''}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${tw(PAGE.mt)}" w:right="680" w:bottom="${tw(PAGE.mb)}" w:left="680" w:header="${tw(PAGE.foot)}" w:footer="${tw(PAGE.foot)}" w:gutter="0"/></w:sectPr>`;
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const out = [
+    { name: '[Content_Types].xml', data: X + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${[...exts].map(e => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>${foot ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}</Types>` },
+    { name: '_rels/.rels', data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+    { name: 'word/_rels/document.xml.rels', data: X + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${foot ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : ''}${rels.join('')}</Relationships>` },
+    { name: 'word/styles.xml', data: X + `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>` },
+    { name: 'word/document.xml', data: X + `<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>` }
+  ];
+  if (foot) out.push({ name: 'word/footer1.xml', data: X + `<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="666666"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${xe(foot)}</w:t></w:r></w:p></w:ftr>` });
+  return zipStore([...out, ...files]);
+}
+$('#bWord').onclick = async () => {
+  if (!state.items.some(i => normWord(i.word) || i.src)) { toast('La scheda è vuota: scrivi almeno una parola.'); return; }
+  try {
+    const blob = await buildDocx();
+    const n = await saveBlob(blob, slug() + '.docx', 'Documento Word', { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] });
+    if (n) toast('Word esportato: ' + n);
+  } catch (e) { console.error(e); toast('Errore nell’esportazione: ' + e.message); }
+};
+
+/* ---------- varie ---------- */
+let toastT = 0;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+
+(async function init() {
+  try { const s = localStorage.getItem(KEY); if (s) { const o = JSON.parse(s); if (o.items && o.items.some(i => i.word || i.src)) { await loadProject(o); toast('Ripreso l’ultimo lavoro automatico.'); return; } } } catch (e) { }
+  syncControls(); renderList(); renderPreview();
+})();
+
+window.__pregrafismo = { state, layout, geom, paginate, buildDocx, renderPreview, renderList, newItem, ensureImg, getImage, letterURL };
+})();
+</script>
+</body>
+</html>
