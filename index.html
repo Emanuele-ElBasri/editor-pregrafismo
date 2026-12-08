@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Editor schede di pregrafismo</title>
+<title>El Basri - Editor schede di pregrafismo</title>
 <style>
-:root{--bg:#e9e6e0;--panel:#fbfaf8;--ink:#23201c;--mute:#6f6a62;--line:#d9d5ce;--acc:#e8700a;--acc-d:#b85600;--dark:#2a2622}
+:root{--bg:#e9e6e0;--panel:#fbfaf8;--ink:#23201c;--mute:#6f6a62;--line:#d9d5ce;--acc:#069494;--acc-d:#069494;--dark:#2a2622}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
@@ -61,6 +61,21 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .add{width:100%;border:1.5px dashed #b7b1a7;background:transparent;border-radius:9px;padding:10px;color:var(--ink);font-weight:600}
 .add:hover{border-color:var(--acc);color:var(--acc-d)}
 .note{font-size:12px;color:var(--mute);margin-top:10px}
+/* trascinamento delle schede */
+.item{position:relative}
+.grip{flex:none;width:16px;align-self:stretch;display:grid;place-items:center;color:#a9a399;cursor:grab;font-size:15px;letter-spacing:-2px;user-select:none}
+.grip:hover{color:var(--ink)}
+.num{cursor:grab}
+.item.drag-src{opacity:.35}
+.item.drop-before::before,.item.drop-after::after{content:"";position:absolute;left:-4px;right:-4px;height:4px;border-radius:2px;background:var(--acc);z-index:3}
+.item.drop-before::before{top:-8px}
+.item.drop-after::after{bottom:-8px}
+body.item-dragging,body.item-dragging *{cursor:grabbing!important;user-select:none!important}
+body.item-dragging .thumb:hover{border-color:#b7b1a7;color:var(--mute);background:#faf9f7}
+body.item-dragging .ib:hover{background:#fff;color:var(--mute)}
+.ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border:2px solid var(--acc);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:280px}
+.ghost img{width:38px;height:38px;object-fit:contain}
+.ghost b{font-weight:600;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* anteprima */
 .zoombar{position:sticky;top:-18px;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;margin:-18px -12px 12px;padding:8px;background:rgba(233,230,224,.92);backdrop-filter:blur(3px);font-size:12.5px;color:var(--mute)}
@@ -95,7 +110,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <body>
 
 <div class="bar">
-  <h1>Schede di pregrafismo</h1>
+  <h1>El Basri - Editor schede di pregrafismo</h1>
   <button class="btn" id="bNew">Nuovo</button>
   <button class="btn" id="bOpen">Apri progetto…</button>
   <button class="btn" id="bSave">Salva progetto</button>
@@ -145,7 +160,7 @@ const tw = mm => Math.round(mm * TW);
 /* ---------- stato ---------- */
 let uid = 1;
 const newItem = (o = {}) => ({ id: uid++, word: '', src: null, mode: 'original', sens: 55, blur: 2, thick: 1, ...o });
-const state = { title: 'PAROLE DA RICALCARE', titleColor: '#E8700A', footer: '', rows: 3, cellH: 16, items: [newItem(), newItem(), newItem()] };
+const state = { title: 'PAROLE DA RICALCARE', titleColor: '#069494', footer: '', rows: 3, cellH: 16, items: [newItem(), newItem(), newItem()] };
 let selId = null, pendingImgFor = null, zoom = 0 /* 0 = adatta */, dirty = false, lastHandle = null;
 
 const normWord = w => String(w || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('it-IT');
@@ -376,7 +391,7 @@ function thumbHTML(it) { const im = getImage(it); return im ? `<img src="${im.ur
 function itemHTML(it, i, n) {
   const has = !!it.src, con = it.mode === 'contour';
   return `<div class="item${it.id === selId ? ' sel' : ''}" data-id="${it.id}">
-    <div class="ihead"><span class="num">${i + 1}</span>
+    <div class="ihead"><span class="grip" title="Trascina per spostare la riga" aria-hidden="true">⋮⋮</span><span class="num" title="Trascina per spostare la riga">${i + 1}</span>
       <input class="word" type="text" maxlength="30" placeholder="PAROLA" value="${esc(it.word)}">
       <button class="ib" data-a="up" title="Sposta su" ${i === 0 ? 'disabled' : ''}>↑</button>
       <button class="ib" data-a="down" title="Sposta giù" ${i === n - 1 ? 'disabled' : ''}>↓</button>
@@ -457,6 +472,85 @@ document.addEventListener('paste', e => {
   const it = byId(selId) || state.items.find(i => !i.src) || state.items[0];
   e.preventDefault(); setImageFromBlob(it, f);
 });
+/* trascinamento delle schede nel pannello */
+let drag = null;
+list.addEventListener('pointerdown', e => {
+  const card = e.target.closest('.item');
+  if (!card || e.button !== 0 || drag || e.target.closest('input, button, label, select, textarea')) return;
+  drag = { id: +card.dataset.id, x0: e.clientX, y0: e.clientY, cx: e.clientX, cy: e.clientY, on: false, ghost: null, target: null, raf: 0 };
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', onDragEnd);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('keydown', onDragKey, true);
+});
+function onDragMove(e) {
+  if (!drag) return;
+  drag.cx = e.clientX; drag.cy = e.clientY;
+  if (!drag.on) {
+    if (Math.hypot(drag.cx - drag.x0, drag.cy - drag.y0) < 6) return;
+    drag.on = true;
+    const it = byId(drag.id), i = state.items.indexOf(it), im = getImage(it);
+    drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost';
+    drag.ghost.innerHTML = `<span class="num">${i + 1}</span>${im ? `<img src="${im.url}" alt="">` : ''}<b>${esc(normWord(it.word) || 'riga vuota')}</b>`;
+    document.body.appendChild(drag.ghost); document.body.classList.add('item-dragging');
+    const src = $(`.item[data-id="${drag.id}"]`); if (src) src.classList.add('drag-src');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    getSelection().removeAllRanges();
+    drag.raf = requestAnimationFrame(dragTick);
+  }
+  drag.ghost.style.transform = `translate(${drag.cx + 14}px, ${drag.cy + 8}px)`;
+  findTarget();
+}
+function clearMarks() { document.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after')); }
+function findTarget() {
+  clearMarks(); drag.target = null;
+  const cards = [...list.querySelectorAll('.item')]; if (!cards.length) return;
+  let idx = cards.length;
+  for (let i = 0; i < cards.length; i++) { const r = cards[i].getBoundingClientRect(); if (drag.cy < r.top + r.height / 2) { idx = i; break; } }
+  const from = state.items.indexOf(byId(drag.id));
+  if (idx === from || idx === from + 1) return;                     // resterebbe dov’è
+  if (idx < cards.length) cards[idx].classList.add('drop-before'); else cards[cards.length - 1].classList.add('drop-after');
+  drag.target = idx;
+}
+function dragTick() {
+  if (!drag || !drag.on) return;
+  const side = $('.side'), r = side.getBoundingClientRect(), E = 60;
+  let dy = 0;
+  if (drag.cy < r.top + E) dy = -Math.round(Math.min(1, (r.top + E - drag.cy) / E) * 16);
+  else if (drag.cy > r.bottom - E) dy = Math.round(Math.min(1, (drag.cy - (r.bottom - E)) / E) * 16);
+  if (dy) { const t = side.scrollTop; side.scrollTop += dy; if (side.scrollTop !== t) findTarget(); }
+  drag.raf = requestAnimationFrame(dragTick);
+}
+function onDragKey(e) { if (e.key === 'Escape' && drag) { e.preventDefault(); e.stopPropagation(); endDrag(); } }
+function endDrag() {
+  const d = drag; if (!d) return null;
+  drag = null;
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', onDragEnd);
+  window.removeEventListener('pointercancel', endDrag);
+  window.removeEventListener('keydown', onDragKey, true);
+  cancelAnimationFrame(d.raf);
+  if (d.ghost) d.ghost.remove();
+  document.body.classList.remove('item-dragging');
+  document.querySelectorAll('.drag-src').forEach(el => el.classList.remove('drag-src'));
+  clearMarks();
+  if (d.on) {          // il clic dopo il rilascio non deve aprire la scelta dell’immagine
+    const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    window.addEventListener('click', stop, true); setTimeout(() => window.removeEventListener('click', stop, true), 0);
+  }
+  return d;
+}
+function onDragEnd() {
+  const d = endDrag();
+  if (d && d.on && d.target != null) moveItemTo(d.id, d.target);
+}
+function moveItemTo(id, idx) {
+  const it = byId(id), from = state.items.indexOf(it); if (from < 0) return;
+  state.items.splice(from, 1); if (idx > from) idx--;
+  state.items.splice(Math.max(0, Math.min(idx, state.items.length)), 0, it);
+  renderList(); renderPreview(); touch(); selectItem(it.id, false);
+}
+
 $('#pages').addEventListener('click', e => { const r = e.target.closest('.prow'); if (r) selectItem(+r.dataset.id, true); });
 
 function addItem() {
@@ -488,7 +582,7 @@ function serialize() {
 }
 async function loadProject(o) {
   if (!o || o.app !== 'pregrafismo' || !Array.isArray(o.items)) throw new Error('formato');
-  state.title = String(o.title ?? ''); state.titleColor = /^#[0-9a-f]{6}$/i.test(o.titleColor) ? o.titleColor : '#E8700A';
+  state.title = String(o.title ?? ''); state.titleColor = /^#[0-9a-f]{6}$/i.test(o.titleColor) ? o.titleColor : '#069494';
   state.footer = String(o.footer ?? ''); state.rows = Math.min(6, Math.max(2, +o.rows || 3)); state.cellH = Math.min(24, Math.max(10, +o.cellH || 16));
   state.items = o.items.map(i => newItem({ word: String(i.word ?? ''), src: typeof i.src === 'string' && i.src.startsWith('data:image/') ? i.src : null, mode: i.mode === 'original' ? 'original' : 'contour',
     sens: +i.sens || 0, blur: Math.max(0, +i.blur || 0), thick: Math.max(0, +i.thick || 0) }));
@@ -535,7 +629,7 @@ $('#bOpen').onclick = openProject;
 $('#bNew').onclick = async () => {
   if (dirty && !confirm('Ci sono modifiche non salvate. Iniziare un nuovo lavoro?')) return;
   try { localStorage.removeItem(KEY); } catch (e) { }
-  state.items = [newItem(), newItem(), newItem()]; state.title = 'PAROLE DA RICALCARE'; state.footer = ''; state.rows = 3; state.cellH = 16; state.titleColor = '#E8700A';
+  state.items = [newItem(), newItem(), newItem()]; state.title = 'PAROLE DA RICALCARE'; state.footer = ''; state.rows = 3; state.cellH = 16; state.titleColor = '#069494';
   selId = null; dirty = false; syncControls(); renderList(); renderPreview();
 };
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); } });
@@ -650,7 +744,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('s
   syncControls(); renderList(); renderPreview();
 })();
 
-window.__pregrafismo = { state, layout, geom, paginate, buildDocx, renderPreview, renderList, newItem, ensureImg, getImage, letterURL };
+window.__pregrafismo = { moveItemTo, state, layout, geom, paginate, buildDocx, renderPreview, renderList, newItem, ensureImg, getImage, letterURL };
 })();
 </script>
 </body>
