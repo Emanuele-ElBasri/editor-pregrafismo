@@ -30,6 +30,7 @@ input,select{font:inherit}
 .field{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
 .field>label,.lab{font-size:12.5px;color:var(--mute)}
 .field input[type=text]{border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:#fff;width:100%}
+.chkrow{display:flex;align-items:center;gap:7px;font-size:13px;margin:-2px 0 12px;cursor:pointer}
 .row2{display:flex;gap:8px;align-items:flex-end}
 .row2 .grow{flex:1}
 input[type=color]{width:42px;height:34px;border:1px solid var(--line);border-radius:6px;padding:2px;background:#fff}
@@ -122,6 +123,7 @@ body.item-dragging .ib:hover{background:#fff;color:var(--mute)}
     <h2>Pagina</h2>
     <div class="field"><label for="fTitle">Titolo (lascia vuoto per nessun titolo)</label>
       <div class="row2"><input type="text" id="fTitle" class="grow" maxlength="60"><input type="color" id="fColor" title="Colore del titolo"></div></div>
+    <label class="chkrow"><input type="checkbox" id="fRep"> Ripeti il titolo in tutte le pagine</label>
     <div class="field"><label for="fFoot">Piè di pagina (facoltativo)</label><input type="text" id="fFoot" maxlength="80"></div>
     <div class="field"><span class="lab">Righe per pagina</span>
       <div class="seg" id="segRows"><button data-r="2">2</button><button data-r="3">3</button><button data-r="4">4</button><button data-r="5">5</button><button data-r="6">6</button></div></div>
@@ -160,7 +162,7 @@ const tw = mm => Math.round(mm * TW);
 /* ---------- stato ---------- */
 let uid = 1;
 const newItem = (o = {}) => ({ id: uid++, word: '', src: null, mode: 'original', sens: 55, blur: 2, thick: 1, ...o });
-const state = { title: 'PAROLE DA RICALCARE', titleColor: '#069494', footer: '', rows: 3, cellH: 16, items: [newItem(), newItem(), newItem()] };
+const state = { title: 'PAROLE DA RICALCARE', titleColor: '#069494', repeatTitle: false, footer: '', rows: 3, cellH: 16, items: [newItem(), newItem(), newItem()] };
 let selId = null, pendingImgFor = null, zoom = 0 /* 0 = adatta */, dirty = false, lastHandle = null;
 
 const normWord = w => String(w || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('it-IT');
@@ -377,11 +379,12 @@ function renderPreview() {
   const s = zoom ? zoom / 100 : fitS;
   $('#zRange').value = Math.round(s * 100); $('#zVal').textContent = Math.round(s * 100) + '%';
   const lineH = (L.titleH * 0.84).toFixed(2);
-  $('#pages').innerHTML = pages.map(rows => {
-    let y = PAGE.mt + L.titleH, h = '';
+  $('#pages').innerHTML = pages.map((rows, pi) => {
+    const showT = pi === 0 || state.repeatTitle;                       // senza titolo le righe salgono in alto
+    let y = PAGE.mt + (showT ? L.titleH : NOTITLE_H), h = '';
     rows.forEach(it => { h += rowHTML(it, y, L); y += L.rowH + GAP; });
     return `<div class="pwrap" style="width:${(PAGE.w * PX * s).toFixed(1)}px;height:${(PAGE.h * PX * s).toFixed(1)}px"><div class="page" style="transform:scale(${s})">
-      <div class="ptitle" style="top:${PAGE.mt}mm;left:${PAGE.ml}mm;width:${BOX_W}mm;height:${L.titleH}mm;line-height:${lineH}mm;font-size:${titlePt(t)}pt;color:${esc(state.titleColor)}">${esc(t)}</div>
+      ${showT ? `<div class="ptitle" style="top:${PAGE.mt}mm;left:${PAGE.ml}mm;width:${BOX_W}mm;height:${L.titleH}mm;line-height:${lineH}mm;font-size:${titlePt(t)}pt;color:${esc(state.titleColor)}">${esc(t)}</div>` : ''}
       ${h}${state.footer.trim() ? `<div class="pfoot" style="bottom:${PAGE.foot + 1}mm">${esc(state.footer)}</div>` : ''}</div></div>`;
   }).join('');
 }
@@ -562,6 +565,7 @@ $('#bAdd').onclick = addItem;
 /* eventi: impostazioni */
 $('#fTitle').addEventListener('input', e => { state.title = e.target.value; schedulePreview(); touch(); });
 $('#fColor').addEventListener('input', e => { state.titleColor = e.target.value; schedulePreview(); touch(); });
+$('#fRep').addEventListener('change', e => { state.repeatTitle = e.target.checked; renderPreview(); touch(); });
 $('#fFoot').addEventListener('input', e => { state.footer = e.target.value; schedulePreview(); touch(); });
 $('#fCell').addEventListener('input', e => { state.cellH = +e.target.value; $('#vCell').textContent = state.cellH + ' mm'; schedulePreview(); touch(); });
 $('#segRows').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.rows = +b.dataset.r; syncControls(); renderPreview(); touch(); });
@@ -570,19 +574,20 @@ $('#zFit').onclick = () => { zoom = 0; renderPreview(); };
 window.addEventListener('resize', () => { if (!zoom) schedulePreview(); });
 
 function syncControls() {
-  $('#fTitle').value = state.title; $('#fColor').value = state.titleColor; $('#fFoot').value = state.footer;
+  $('#fTitle').value = state.title; $('#fColor').value = state.titleColor; $('#fRep').checked = !!state.repeatTitle; $('#fFoot').value = state.footer;
   $('#fCell').value = state.cellH; $('#vCell').textContent = state.cellH + ' mm';
   document.querySelectorAll('#segRows button').forEach(b => b.classList.toggle('on', +b.dataset.r === state.rows));
 }
 
 /* ---------- salvataggio / apertura progetto ---------- */
 function serialize() {
-  return { app: 'pregrafismo', v: 1, title: state.title, titleColor: state.titleColor, footer: state.footer, rows: state.rows, cellH: state.cellH,
+  return { app: 'pregrafismo', v: 1, title: state.title, titleColor: state.titleColor, repeatTitle: !!state.repeatTitle, footer: state.footer, rows: state.rows, cellH: state.cellH,
     items: state.items.map(i => ({ word: i.word, src: i.src, mode: i.mode, sens: i.sens, blur: i.blur, thick: i.thick })) };
 }
 async function loadProject(o) {
   if (!o || o.app !== 'pregrafismo' || !Array.isArray(o.items)) throw new Error('formato');
   state.title = String(o.title ?? ''); state.titleColor = /^#[0-9a-f]{6}$/i.test(o.titleColor) ? o.titleColor : '#069494';
+  state.repeatTitle = o.repeatTitle === true;
   state.footer = String(o.footer ?? ''); state.rows = Math.min(6, Math.max(2, +o.rows || 3)); state.cellH = Math.min(24, Math.max(10, +o.cellH || 16));
   state.items = o.items.map(i => newItem({ word: String(i.word ?? ''), src: typeof i.src === 'string' && i.src.startsWith('data:image/') ? i.src : null, mode: i.mode === 'original' ? 'original' : 'contour',
     sens: +i.sens || 0, blur: Math.max(0, +i.blur || 0), thick: Math.max(0, +i.thick || 0) }));
@@ -629,7 +634,7 @@ $('#bOpen').onclick = openProject;
 $('#bNew').onclick = async () => {
   if (dirty && !confirm('Ci sono modifiche non salvate. Iniziare un nuovo lavoro?')) return;
   try { localStorage.removeItem(KEY); } catch (e) { }
-  state.items = [newItem(), newItem(), newItem()]; state.title = 'PAROLE DA RICALCARE'; state.footer = ''; state.rows = 3; state.cellH = 16; state.titleColor = '#069494';
+  state.items = [newItem(), newItem(), newItem()]; state.title = 'PAROLE DA RICALCARE'; state.repeatTitle = false; state.footer = ''; state.rows = 3; state.cellH = 16; state.titleColor = '#069494';
   selId = null; dirty = false; syncControls(); renderList(); renderPreview();
 };
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); } });
@@ -708,6 +713,9 @@ async function buildDocx() {
   const gapP = `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(GAP)}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
   let body = '';
   pages.forEach((rows, pi) => {
+    if (pi > 0 && !state.repeatTitle) {   // pagine successive senza titolo: solo l'interruzione di pagina, poi le righe
+      body += `<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="${tw(NOTITLE_H)}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
+    } else
     body += `<w:p><w:pPr>${pi > 0 ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="${titleT - lineT}" w:line="${lineT}" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr>${t ? `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:b/><w:color w:val="${colHex}"/><w:sz w:val="${titlePt(t) * 2}"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>` : ''}</w:p>`;
     rows.forEach((it, i) => { body += rowXml(it); if (i < rows.length - 1) body += gapP; });
   });
